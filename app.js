@@ -1182,6 +1182,19 @@
       }
     }
     if (t.id === 'gSignIn') signInGoogle();
+    var hdr = t.closest && t.closest('#hdrSync');
+    if (hdr) {
+      if (!optedIn()) signInGoogle();
+      else {
+        var panel = document.querySelector('.backup');
+        if (panel) {
+          panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          panel.classList.add('flash');
+          setTimeout(function () { panel.classList.remove('flash'); }, 1400);
+        }
+      }
+      return;
+    }
     if (t.id === 'gSyncNow') { clearTimeout(syncTimer); syncNow(false); }
     if (t.id === 'gSignOut') signOutGoogle();
     if (t.id === 'gReconnectBtn') { clearTimeout(syncTimer); syncNow(true); }
@@ -1207,7 +1220,7 @@
       fr.readAsText(t.files[0]);
     }
   });
-  var HW_V = '2195289';
+  var HW_V = 'RELEASE';
   var hwReady = null;
   function submitSearch() {
     window.kanjiGc('/search', 'Search submitted', true);
@@ -1264,9 +1277,33 @@
   var DRIVE_FILE = 'kanji-learning-library.json';
   var SYNC_DEBOUNCE = 5000;
   var tokenClient = null, gToken = null, syncTimer = null, syncing = false, syncAgain = false, driveFileId = '';
-  function setGStatus(text) { var el = $('#gStatus'); if (el) el.textContent = text || ''; }
+  function setGStatus(text) { var el = $('#gStatus'); if (el) el.textContent = text || ''; paintHdr(text || ''); }
   function showReconnect(on) { var el = $('#gReconnect'); if (el) el.classList.toggle('hidden', !on); }
   function optedIn() { try { return localStorage.getItem(GSYNC_KEY) === '1'; } catch (e) { return false; } }
+  function paintHdr(text) {
+    var btn = $('#hdrSync'), label = $('#hdrSyncLabel');
+    if (!btn || !label) return;
+    btn.classList.remove('is-out', 'is-ok', 'is-busy', 'is-off', 'is-warn');
+    if (!optedIn()) {
+      btn.classList.add('is-out');
+      label.textContent = 'Sign in';
+      btn.setAttribute('aria-label', 'Sign in with Google to sync');
+      btn.title = 'Sign in with Google to sync';
+      return;
+    }
+    var mode = 'signed', name = 'Signed in', cls = '', syncedAt = 0;
+    try { syncedAt = +localStorage.getItem(SYNC_AT_KEY) || 0; } catch (e) { syncedAt = 0; }
+    if (/reconnect/i.test(text)) { mode = 'reconnect'; name = 'Reconnect'; cls = 'is-warn'; }
+    else if (/Offline/.test(text)) { mode = 'offline'; name = 'Offline'; cls = 'is-off'; }
+    else if (/Syncing/.test(text)) { mode = 'syncing'; name = 'Syncing…'; cls = 'is-busy'; }
+    else if (/Synced/.test(text) || (!text && syncedAt)) { mode = 'synced'; name = 'Synced ✓'; cls = 'is-ok'; }
+    else if (!text && typeof navigator !== 'undefined' && navigator.onLine === false) { mode = 'offline'; name = 'Offline'; cls = 'is-off'; }
+    if (cls) btn.classList.add(cls);
+    label.textContent = name;
+    var tip = mode === 'signed' ? 'Signed in. Open sync options' : name + '. Open sync options';
+    btn.setAttribute('aria-label', tip);
+    btn.title = tip;
+  }
   function renderGSync() {
     var on = optedIn();
     var sign = $('#gSignIn'), box = $('#gSigned'), who = $('#gWho'), when = $('#gWhen');
@@ -1276,6 +1313,7 @@
     var at = 0;
     try { at = +localStorage.getItem(SYNC_AT_KEY) || 0; } catch (e2) { at = 0; }
     if (when) when.textContent = at ? 'Last synced ' + new Date(at).toLocaleString() : 'Not synced yet';
+    paintHdr(($('#gStatus') && $('#gStatus').textContent) || '');
   }
   function scheduleCloudSync() {
     if (!optedIn()) return;
