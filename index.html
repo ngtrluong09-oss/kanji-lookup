@@ -8,7 +8,14 @@
 <meta name="apple-mobile-web-app-title" content="Kanji Learning">
 <meta name="description" content="Kanji Learning: the 2,136 Jōyō kanji, with stroke order, readings, components, a handwriting pad, and a quiz from your own history and favorites.">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1e1e22" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="style.css?v=b00046f">
 </head>
 <body>
@@ -156,5 +163,10 @@
   window.goatcounter.no_onload = true;
 </script>
 <script data-goatcounter="https://kanji-lookup.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js', { scope: '/kanji-lookup/' }).catch(function () {});
+  }
+</script>
 </body>
 </html>

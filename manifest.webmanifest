@@ -1,0 +1,17 @@
+{
+  "id": "/kanji-lookup/",
+  "name": "Kanji Learning",
+  "short_name": "Kanji",
+  "description": "Look up Jōyō kanji, keep a history, and quiz yourself.",
+  "start_url": "/kanji-lookup/",
+  "scope": "/kanji-lookup/",
+  "display": "standalone",
+  "background_color": "#f7f7f5",
+  "theme_color": "#2563eb",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

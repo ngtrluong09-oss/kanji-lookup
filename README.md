@@ -21,7 +21,7 @@ Example sentences (1–2 per kanji, with furigana) load when you open a kanji or
 
 Your **history** (one row per kanji, with the last time you opened it and how many times), **favorites** (★), **groups**, and quiz misses are stored together in this browser under `kanjiLookup.v1`. Nothing is dropped when the list grows. **Sign in with Google** keeps that library in your own Drive app data folder (`drive.appdata` only; there is no app server). Sync merges and is safe to repeat: each device keeps its own lookup count, and removals travel as tombstones. The transfer link, QR code, and JSON file are still there if you do not sign in. The **Quiz** tab deals 10 questions from your history and favorites.
 
-Plain HTML, CSS and vanilla JavaScript. No build step, no frameworks. Light and dark themes, works on phones.
+Plain HTML, CSS and vanilla JavaScript. No build step, no frameworks. Light and dark themes, works on phones. Installed from Chrome (menu, Install app) it opens in its own window; a service worker keeps the app shell available offline and still checks the network first so updates show up on the next load.
 
 Visits are counted with [GoatCounter](https://www.goatcounter.com/) (`kanji-lookup.goatcounter.com`) without cookies or personal data. Page views are the kanji (`/k/水`) or component (`/part/言`). Search text and Ask questions are never sent. Open the site once with `?me=1` to mark this browser as the owner (`localStorage` key `kanjiLookup.me`); those visits are prefixed `/me/` so they stay separate in the dashboard. `?me=0` turns that off.
 
