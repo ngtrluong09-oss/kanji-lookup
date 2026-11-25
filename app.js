@@ -133,6 +133,9 @@
   /* ---------- storage ---------- */
   var DEVICE_KEY = 'kanjiLookup.device';
   var GSYNC_KEY = 'kanjiLookup.gSync';
+  var GTOKEN_KEY = 'kanjiLookup.gToken';
+  var GEXP_KEY = 'kanjiLookup.gExp';
+  var GHINT_KEY = 'kanjiLookup.gHint';
   var SYNC_AT_KEY = 'kanjiLookup.syncAt';
   var pauseSync = false;
   function deviceId() {
@@ -1185,6 +1188,7 @@
     var hdr = t.closest && t.closest('#hdrSync');
     if (hdr) {
       if (!optedIn()) signInGoogle();
+      else if (hdr.classList.contains('is-warn')) { clearTimeout(syncTimer); syncNow(true); }
       else {
         var panel = document.querySelector('.backup');
         if (panel) {
@@ -1220,7 +1224,7 @@
       fr.readAsText(t.files[0]);
     }
   });
-  var HW_V = 'b00046f';
+  var HW_V = 'RELEASE';
   var hwReady = null;
   function submitSearch() {
     window.kanjiGc('/search', 'Search submitted', true);
@@ -1274,6 +1278,8 @@
   /* ---------- Google Drive appData sync ---------- */
   var GIS_CLIENT = '562520675126-r759u3od5k0ujnaotj6j5n5saqlv5goh.apps.googleusercontent.com';
   var DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+  /* Identity scopes name the account for a silent refresh. Drive access stays appdata only. */
+  var TOKEN_SCOPE = 'openid email ' + DRIVE_SCOPE;
   var DRIVE_FILE = 'kanji-learning-library.json';
   var SYNC_DEBOUNCE = 5000;
   var tokenClient = null, gToken = null, syncTimer = null, syncing = false, syncAgain = false, driveFileId = '';
@@ -1300,7 +1306,7 @@
     else if (!text && typeof navigator !== 'undefined' && navigator.onLine === false) { mode = 'offline'; name = 'Offline'; cls = 'is-off'; }
     if (cls) btn.classList.add(cls);
     label.textContent = name;
-    var tip = mode === 'signed' ? 'Signed in. Open sync options' : name + '. Open sync options';
+    var tip = mode === 'reconnect' ? 'Reconnect sync' : (mode === 'signed' ? 'Signed in. Open sync options' : name + '. Open sync options');
     btn.setAttribute('aria-label', tip);
     btn.title = tip;
   }
@@ -1309,7 +1315,7 @@
     var sign = $('#gSignIn'), box = $('#gSigned'), who = $('#gWho'), when = $('#gWhen');
     if (sign) sign.classList.toggle('hidden', on);
     if (box) box.classList.toggle('hidden', !on);
-    if (who) who.textContent = 'Signed in';
+    if (who) who.textContent = accountLabel();
     var at = 0;
     try { at = +localStorage.getItem(SYNC_AT_KEY) || 0; } catch (e2) { at = 0; }
     if (when) when.textContent = at ? 'Last synced ' + new Date(at).toLocaleString() : 'Not synced yet';
@@ -1328,10 +1334,43 @@
     if (tokenClient || !window.google || !google.accounts || !google.accounts.oauth2) return;
     tokenClient = google.accounts.oauth2.initTokenClient({
       client_id: GIS_CLIENT,
-      scope: DRIVE_SCOPE,
+      scope: TOKEN_SCOPE,
+      include_granted_scopes: true,
       callback: function () {},
       error_callback: function () {}
     });
+  }
+  function accountHint() { try { return localStorage.getItem(GHINT_KEY) || ''; } catch (e) { return ''; } }
+  function accountLabel() { var h = accountHint(); return h.indexOf('@') >= 0 ? h : 'Signed in'; }
+  function loadStoredToken() {
+    try {
+      var access = localStorage.getItem(GTOKEN_KEY) || '';
+      var exp = +localStorage.getItem(GEXP_KEY) || 0;
+      if (access && exp - Date.now() > 60000) { gToken = { access_token: access, expiresAt: exp }; return true; }
+    } catch (e) { /* ignore */ }
+    return false;
+  }
+  function clearStoredToken() {
+    gToken = null;
+    try { localStorage.removeItem(GTOKEN_KEY); localStorage.removeItem(GEXP_KEY); } catch (e) { /* ignore */ }
+  }
+  function rememberToken(access, expiresAt) {
+    gToken = { access_token: access, expiresAt: expiresAt };
+    try {
+      localStorage.setItem(GSYNC_KEY, '1');
+      localStorage.setItem(GTOKEN_KEY, access);
+      localStorage.setItem(GEXP_KEY, String(expiresAt));
+    } catch (e) { /* ignore */ }
+    if (!accountHint()) {
+      fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + access } }).then(function (r) {
+        return r.ok ? r.json() : null;
+      }).then(function (info) {
+        var hint = info && (info.email || info.sub);
+        if (!hint) return;
+        try { localStorage.setItem(GHINT_KEY, hint); } catch (e2) { /* ignore */ }
+        renderGSync();
+      }).catch(function () {});
+    }
   }
   function whenGis() {
     return new Promise(function (resolve, reject) {
@@ -1348,30 +1387,41 @@
     var t = err ? String(err.error || err.type || err.message || '') : '';
     return /interaction_required|consent_required|login_required|popup_closed|popup_failed|access_denied/i.test(t);
   }
-  function ensureToken(interactive) {
-    if (gToken && gToken.expiresAt - Date.now() > 60000) return Promise.resolve(gToken.access_token);
+  function requestToken(interactive, attempt) {
     return whenGis().then(function () {
       return new Promise(function (resolve, reject) {
         var settled = false;
         function finish(err, token) { if (settled) return; settled = true; if (err) reject(err); else resolve(token); }
         tokenClient.callback = function (resp) {
           if (resp && resp.access_token) {
-            gToken = { access_token: resp.access_token, expiresAt: Date.now() + ((+resp.expires_in || 3600) * 1000) };
+            rememberToken(resp.access_token, Date.now() + ((+resp.expires_in || 3600) * 1000));
             finish(null, resp.access_token);
           } else finish(resp || { error: 'interaction_required' });
         };
         tokenClient.error_callback = function (err) { finish(err || { error: 'interaction_required' }); };
-        try { tokenClient.requestAccessToken({ prompt: interactive ? 'consent' : '' }); }
+        var opts = { prompt: interactive ? 'consent' : '' };
+        var hint = accountHint();
+        if (hint) opts.hint = hint;
+        try { tokenClient.requestAccessToken(opts); }
         catch (e) { finish(e); }
       });
+    }).catch(function (err) {
+      if (!interactive && attempt < 1) return requestToken(false, attempt + 1);
+      throw err;
     });
+  }
+  function ensureToken(interactive) {
+    if (!gToken) loadStoredToken();
+    if (gToken && gToken.expiresAt - Date.now() > 60000) return Promise.resolve(gToken.access_token);
+    clearStoredToken();
+    return requestToken(!!interactive, 0);
   }
   function driveFetch(token, url, opts) {
     opts = opts || {};
     opts.headers = opts.headers || {};
     opts.headers.Authorization = 'Bearer ' + token;
     return fetch(url, opts).then(function (r) {
-      if (r.status === 401) { gToken = null; var err = new Error('unauthorized'); err.status = 401; throw err; }
+      if (r.status === 401) { clearStoredToken(); var err = new Error('unauthorized'); err.status = 401; throw err; }
       if (!r.ok) return r.text().then(function (t) { var err = new Error('Drive error ' + r.status); err.status = r.status; throw err; });
       var ct = r.headers.get('content-type') || '';
       if (ct.indexOf('json') >= 0) return r.json();
@@ -1430,7 +1480,7 @@
     setGStatus('Syncing…');
     function attempt(token) { return pullAndPush(token); }
     return ensureToken(!!interactive).then(attempt).catch(function (err) {
-      if (err && err.status === 401) { gToken = null; return ensureToken(false).then(attempt); }
+      if (err && err.status === 401) return ensureToken(false).then(attempt);
       throw err;
     }).then(function () {
       try { localStorage.setItem(SYNC_AT_KEY, String(Date.now())); } catch (e) { /* ignore */ }
@@ -1459,10 +1509,11 @@
   }
   function signOutGoogle() {
     var token = gToken && gToken.access_token;
-    gToken = null;
+    if (!token) { try { token = localStorage.getItem(GTOKEN_KEY) || ''; } catch (e0) { token = ''; } }
+    clearStoredToken();
     driveFileId = '';
     clearTimeout(syncTimer);
-    try { localStorage.removeItem(GSYNC_KEY); } catch (e) { /* ignore */ }
+    try { localStorage.removeItem(GSYNC_KEY); localStorage.removeItem(GHINT_KEY); } catch (e) { /* ignore */ }
     showReconnect(false);
     renderGSync();
     setGStatus('Signed out. This device keeps its copy.');
@@ -1470,6 +1521,7 @@
       try { google.accounts.oauth2.revoke(token, function () {}); } catch (e2) { /* ignore */ }
     }
   }
+  loadStoredToken();
   renderGSync();
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') syncNow(false); });
   window.addEventListener('online', function () { syncNow(false); });

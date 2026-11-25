@@ -16,7 +16,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=b00046f">
+<link rel="stylesheet" href="style.css?v=RELEASE">
 </head>
 <body>
 <header class="top">
@@ -35,6 +35,14 @@
     </button>
     <button id="themeBtn" class="icon-btn" title="Toggle light/dark" aria-label="Toggle light or dark theme">◐</button>
   </div>
+  <script>
+    try {
+      if (localStorage.getItem('kanjiLookup.gSync') === '1') {
+        var b = document.getElementById('hdrSync'), l = document.getElementById('hdrSyncLabel');
+        if (b && l) { b.classList.remove('is-out'); b.classList.add('is-ok'); l.textContent = 'Signed in'; b.setAttribute('aria-label', 'Signed in'); }
+      }
+    } catch (e) {}
+  </script>
 </header>
 
 <main class="layout">
@@ -156,8 +164,8 @@
   <span id="ownerNote" class="hidden">Owner mode.</span>
 </footer>
 <script src="https://accounts.google.com/gsi/client" async></script>
-<script src="sync-merge.js?v=b00046f"></script>
-<script src="app.js?v=b00046f"></script>
+<script src="sync-merge.js?v=RELEASE"></script>
+<script src="app.js?v=RELEASE"></script>
 <script>
   window.goatcounter = window.goatcounter || {};
   window.goatcounter.no_onload = true;

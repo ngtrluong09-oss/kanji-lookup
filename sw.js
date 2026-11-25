@@ -1,5 +1,5 @@
 /* App shell only. Cross-origin requests (Google sign-in, Drive, analytics) are not touched. */
-var CACHE = 'kanji-learning-v1';
+var CACHE = 'kanji-learning-v2';
 var SHELL = [
   './',
   './index.html',
