@@ -63,8 +63,10 @@
         <div id="hwCands" class="hw-cands" aria-live="polite"></div>
         <p class="muted small">Suggestions update as you draw. Nothing is searched until you press Enter or Search.</p>
       </div>
-      <p id="count" class="muted small"></p>
-      <ul id="results" class="list"></ul>
+      <details id="matchFold" class="phone-fold" open>
+        <summary><span id="count" class="muted small"></span></summary>
+        <ul id="results" class="list"></ul>
+      </details>
     </section>
 
     <section id="view-ask" class="view hidden">
@@ -82,21 +84,29 @@
     </section>
 
     <section id="view-history" class="view hidden">
-      <div class="row-between">
-        <h2>History</h2>
-        <button id="clearHistory" class="btn danger">Clear all</button>
-      </div>
-      <div id="historyList"></div>
+      <details id="historyFold" class="phone-fold" open>
+        <summary class="fold-sum">
+          <span class="row-between">
+            <h2>History</h2>
+            <button id="clearHistory" class="btn danger" type="button">Clear all</button>
+          </span>
+        </summary>
+        <div id="historyList"></div>
+      </details>
     </section>
 
     <section id="view-favorites" class="view hidden">
-      <div class="row-between">
-        <h2>Favorites</h2>
-        <button id="newGroup" class="btn">+ New group</button>
-      </div>
-      <div id="groupChips" class="chips"></div>
-      <div id="groupActions" class="row small"></div>
-      <ul id="favList" class="list"></ul>
+      <details id="favFold" class="phone-fold" open>
+        <summary class="fold-sum">
+          <span class="row-between">
+            <h2>Favorites</h2>
+            <button id="newGroup" class="btn" type="button">+ New group</button>
+          </span>
+        </summary>
+        <div id="groupChips" class="chips"></div>
+        <div id="groupActions" class="row small"></div>
+        <ul id="favList" class="list"></ul>
+      </details>
     </section>
 
     <section id="view-quiz" class="view hidden">
@@ -120,34 +130,42 @@
     </section>
 
     <section class="backup">
-      <h3>Sync / Move to another device</h3>
-      <div id="gSync" class="gsync">
-        <button id="gSignIn" class="btn primary" type="button">Sign in with Google to sync</button>
-        <div id="gSigned" class="hidden">
-          <p id="gWho" class="small">Signed in</p>
-          <p id="gWhen" class="muted small"></p>
-          <div class="row">
-            <button id="gSyncNow" class="btn" type="button">Sync now</button>
-            <button id="gSignOut" class="btn" type="button">Sign out</button>
+      <details id="accountFold" class="phone-fold" open>
+        <summary id="accountSummary">Sign in to sync</summary>
+        <h3>Sync / Move to another device</h3>
+        <div id="gSync" class="gsync">
+          <button id="gSignIn" class="btn primary" type="button">Sign in with Google to sync</button>
+          <div id="gSigned" class="hidden">
+            <p id="gWho" class="small">Signed in</p>
+            <p id="gWhen" class="muted small"></p>
+            <div class="row">
+              <button id="gSyncNow" class="btn" type="button">Sync now</button>
+              <button id="gSignOut" class="btn" type="button">Sign out</button>
+            </div>
           </div>
+          <p id="gReconnect" class="hidden small">Sync paused. <button id="gReconnectBtn" class="linkbtn" type="button">Reconnect sync</button></p>
+          <p id="gStatus" class="muted small"></p>
         </div>
-        <p id="gReconnect" class="hidden small">Sync paused. <button id="gReconnectBtn" class="linkbtn" type="button">Reconnect sync</button></p>
-        <p id="gStatus" class="muted small"></p>
-      </div>
-      <p class="muted small">Sign-in stores this library in your Google Drive app data folder (hidden from your files). A link or file still works without an account, and always <strong>merges</strong>.</p>
-      <div class="row">
-        <button id="syncLinkBtn" class="btn" type="button">Copy transfer link</button>
-        <button id="exportBtn" class="btn" type="button">Export JSON</button>
-        <label class="btn">Import and merge<input id="importFile" type="file" accept="application/json,.json" hidden></label>
-      </div>
-      <textarea id="syncLink" class="hidden" readonly aria-label="Transfer link"></textarea>
-      <div id="qrBox"></div>
-      <p id="backupMsg" class="muted small"></p>
+        <p class="muted small">Sign-in stores this library in your Google Drive app data folder (hidden from your files). A link or file still works without an account, and always <strong>merges</strong>.</p>
+        <div class="row">
+          <button id="syncLinkBtn" class="btn" type="button">Copy transfer link</button>
+          <button id="exportBtn" class="btn" type="button">Export JSON</button>
+          <label class="btn">Import and merge<input id="importFile" type="file" accept="application/json,.json" hidden></label>
+        </div>
+        <textarea id="syncLink" class="hidden" readonly aria-label="Transfer link"></textarea>
+        <div id="qrBox"></div>
+        <p id="backupMsg" class="muted small"></p>
+      </details>
     </section>
   </aside>
 
   <article id="detail" class="detail" aria-live="polite"></article>
 </main>
+<script>
+  if (window.matchMedia('(max-width: 768px)').matches) {
+    document.querySelectorAll('details.phone-fold').forEach(function (d) { d.removeAttribute('open'); });
+  }
+</script>
 
 <footer class="foot small muted">
   Data: <a href="https://www.edrdg.org/wiki/index.php/KANJIDIC_Project">KANJIDIC2</a> and

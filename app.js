@@ -46,6 +46,29 @@
   /* One row per kanji (time + count). No cap: the full Jōyō list is 2,136 rows. */
   var $ = function (s) { return document.querySelector(s); };
   var DATA = [], BY = {}, current = null, view = 'search', favGroup = 'all';
+  var phoneMql = window.matchMedia('(max-width: 768px)');
+  function isPhone() { return phoneMql.matches; }
+  function scrollUnderHeader(el) {
+    if (!el) return;
+    var header = document.querySelector('header.top');
+    var gap = (header ? header.offsetHeight : 64) + 8;
+    var top = el.getBoundingClientRect().top + window.pageYOffset - gap;
+    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' });
+  }
+  function collapsePickerFolds() {
+    ['matchFold', 'historyFold', 'favFold'].forEach(function (id) {
+      var f = document.getElementById(id);
+      if (f) f.open = false;
+    });
+  }
+  function landOnResult() {
+    collapsePickerFolds();
+    var target = $('#detail');
+    if (view === 'search') target = $('#view-search');
+    else if (view === 'history' || view === 'favorites') target = $('#view-' + view);
+    scrollUnderHeader(target);
+  }
   var strokeCache = {};
 
   /* ---------- kana / romaji ---------- */
@@ -463,7 +486,10 @@
   }
   function renderResults() {
     var q = $('#q').value, list = search(q);
-    $('#count').textContent = q.trim() ? list.length + (list.length === 150 ? '+' : '') + ' match' + (list.length === 1 ? '' : 'es') : 'Most frequent Jōyō kanji (2,136 in total). Type to search.';
+    var n = list.length;
+    $('#count').textContent = q.trim()
+      ? n + (n === 150 ? '+' : '') + ' match' + (n === 1 ? '' : 'es')
+      : (isPhone() ? 'Frequent kanji' : 'Most frequent Jōyō kanji (2,136 in total). Type to search.');
     $('#results').innerHTML = list.map(function (d) { return itemHTML(d); }).join('');
     if (q.trim() && list.length && !(current && list.some(function (d) { return d.k === current; }))) open(list[0].k, { delayHistory: true });
   }
@@ -514,6 +540,11 @@
     if (v === 'favorites') renderFavorites();
     if (v === 'ask') renderAsk();
     if (v === 'quiz') renderQuizSetup();
+    if (isPhone()) {
+      var fold = v === 'history' ? $('#historyFold') : v === 'favorites' ? $('#favFold') : null;
+      if (fold) fold.open = true;
+      scrollUnderHeader(v === 'search' ? $('#view-search') : $('#view-' + v));
+    }
   }
 
   /* ---------- strokes ---------- */
@@ -815,7 +846,10 @@
     });
     document.querySelectorAll('.item').forEach(function (li) { li.classList.toggle('sel', li.getAttribute('data-k') === k); });
     if (view === 'history') renderHistory();
-    if (!opts.keepScroll && window.innerWidth <= 820 && opts.scroll) $('#detail').scrollIntoView({ behavior: 'smooth' });
+    if (opts.scroll && !opts.keepScroll) {
+      if (isPhone()) landOnResult();
+      else if (window.innerWidth <= 820) $('#detail').scrollIntoView({ behavior: 'smooth' });
+    }
   }
 
   /* ---------- groups ---------- */
@@ -1192,6 +1226,8 @@
       else {
         var panel = document.querySelector('.backup');
         if (panel) {
+          var acct = $('#accountFold');
+          if (acct) acct.open = true;
           panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           panel.classList.add('flash');
           setTimeout(function () { panel.classList.remove('flash'); }, 1400);
@@ -1274,7 +1310,31 @@
     e.preventDefault();
     submitSearch();
   });
-  var deb; $('#q').addEventListener('input', function () { clearTimeout(deb); deb = setTimeout(renderResults, 120); });
+  var deb; $('#q').addEventListener('input', function () {
+    clearTimeout(deb);
+    deb = setTimeout(function () {
+      renderResults();
+      if (isPhone()) {
+        var fold = $('#matchFold');
+        if (fold) fold.open = !!$('#q').value.trim();
+      }
+    }, 120);
+  });
+  document.addEventListener('click', function (e) {
+    var sum = e.target.closest && e.target.closest('summary');
+    if (!sum || !sum.parentElement || !sum.parentElement.classList.contains('phone-fold')) return;
+    if (!isPhone() || e.target.closest('button, a, input, select, textarea, label')) e.preventDefault();
+  }, true);
+  phoneMql.addEventListener('change', function () {
+    if (!isPhone()) document.querySelectorAll('details.phone-fold').forEach(function (d) { d.open = true; });
+    else {
+      var match = $('#matchFold');
+      if (match && !$('#q').value.trim()) match.open = false;
+      var acct = $('#accountFold');
+      if (acct) acct.open = false;
+    }
+    if (DATA.length) renderResults();
+  });
   /* ---------- Google Drive appData sync ---------- */
   var GIS_CLIENT = '562520675126-r759u3od5k0ujnaotj6j5n5saqlv5goh.apps.googleusercontent.com';
   var DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
@@ -1319,6 +1379,8 @@
     var at = 0;
     try { at = +localStorage.getItem(SYNC_AT_KEY) || 0; } catch (e2) { at = 0; }
     if (when) when.textContent = at ? 'Last synced ' + new Date(at).toLocaleString() : 'Not synced yet';
+    var sum = $('#accountSummary');
+    if (sum) sum.textContent = on ? accountLabel() + (when && when.textContent ? ' · ' + when.textContent : '') : 'Sign in to sync';
     paintHdr(($('#gStatus') && $('#gStatus').textContent) || '');
   }
   function scheduleCloudSync() {
