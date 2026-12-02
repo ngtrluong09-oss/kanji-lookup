@@ -16,7 +16,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=2cd8aa5">
+<link rel="stylesheet" href="style.css?v=RELEASE">
 </head>
 <body>
 <header class="top">
@@ -50,7 +50,7 @@
     <section id="view-search" class="view">
       <form id="searchForm" class="search-row" autocomplete="off">
         <input id="q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false"
-          placeholder="Kanji, English, romaji, kana, pinyin or Hán Việt…" aria-label="Search">
+          placeholder="English word, kanji, kana, or reading…" aria-label="Search">
         <button class="btn primary" type="submit">Search</button>
         <button id="hwToggle" class="btn" type="button" aria-pressed="false" aria-controls="hwPad">Write</button>
       </form>
@@ -64,6 +64,7 @@
         <p class="muted small">Suggestions update as you draw. Nothing is searched until you press Enter or Search.</p>
       </div>
       <p id="count" class="muted small"></p>
+      <div id="translate" class="hidden"></div>
       <ul id="results" class="list"></ul>
     </section>
 
@@ -119,7 +120,7 @@
       </div>
     </section>
 
-    <section class="backup">
+    <section class="backup" id="syncSheet">
       <h3>Sync / Move to another device</h3>
       <div id="gSync" class="gsync">
         <button id="gSignIn" class="btn primary" type="button">Sign in with Google to sync</button>
@@ -149,6 +150,10 @@
   <article id="detail" class="detail" aria-live="polite"></article>
 </main>
 
+<button id="syncBar" class="sync-bar" type="button" aria-expanded="false" aria-controls="syncSheet">
+  <span id="syncBarLabel">Sign in to sync</span>
+  <span class="sync-bar-more">Account</span>
+</button>
 <footer class="foot small muted">
   Data: <a href="https://www.edrdg.org/wiki/index.php/KANJIDIC_Project">KANJIDIC2</a> and
   <a href="https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project">JMdict</a> © EDRDG (CC BY-SA 4.0);
@@ -164,8 +169,8 @@
   <span id="ownerNote" class="hidden">Owner mode.</span>
 </footer>
 <script src="https://accounts.google.com/gsi/client" async></script>
-<script src="sync-merge.js?v=2cd8aa5"></script>
-<script src="app.js?v=2cd8aa5"></script>
+<script src="sync-merge.js?v=RELEASE"></script>
+<script src="app.js?v=RELEASE"></script>
 <script>
   window.goatcounter = window.goatcounter || {};
   window.goatcounter.no_onload = true;

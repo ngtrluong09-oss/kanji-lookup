@@ -7,7 +7,7 @@ A small static website for looking up the **2,136 Jōyō kanji**. For each kanji
 - **Readings compared side by side**: on'yomi (katakana + romaji), kun'yomi (hiragana + romaji, okurigana greyed), Mandarin **Hanyu Pinyin** with tone marks, and Sino-Vietnamese **Hán Việt**.
 - **Common words**: 3–5 example words from JMdict priority entries, with kana, romaji and English.
 
-Search by kanji (paste one or several), English meaning, romaji (`gaku`), kana (`まなぶ`, `ガク`), pinyin (`xue`) or Hán Việt (`hoc`, accents optional). **Write** opens a handwriting pad (mouse, touch, or pen). Suggestions appear after each stroke and are not searched until you press Enter or Search. Tapping a suggestion adds that kanji to the box and clears the pad.
+Search by an English word (`mountain`, `to eat`, `water`), kanji, romaji (`gaku`), kana, pinyin, or Hán Việt. An English word shows the Japanese word, kana, and romaji from the Jōyō kanji glosses and the common JMdict words bundled with each kanji (about 9,700 words, not the whole dictionary). Each kanji in the result opens that kanji. Japanese input is unchanged. **Write** opens a handwriting pad (mouse, touch, or pen). Suggestions appear after each stroke and are not searched until you press Enter or Search. Tapping a suggestion adds that kanji to the box and clears the pad.
 
 Handwriting runs in the browser. `hw.js` and `data/hw.bin` load the first time you open the pad. Shapes come from KanjiVG. Matching is stroke-order free and tolerates a few extra or missing strokes, following [KanjiCanvas](https://github.com/asdfjkl/kanjicanvas) © Dominik Klein (MIT).
 

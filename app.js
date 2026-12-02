@@ -237,6 +237,88 @@
     res.sort(function (a, b) { return b[0] - a[0] || a[1].rank - b[1].rank; });
     return res.slice(0, 150).map(function (x) { return x[1]; });
   }
+  function queryStems(q) {
+    var s = String(q || '').toLowerCase().replace(/^to\s+/, '').replace(/[?.!,]+/g, ' ').trim();
+    var stems = stemsOf(s);
+    (s.match(/[a-z']+/g) || []).forEach(function (w) {
+      if (FILL[w]) return;
+      var set = stemSet(w), k;
+      for (k in set) stems[k] = 1;
+    });
+    return stems;
+  }
+  function isJapaneseQuery(q) {
+    var raw = String(q || '').trim();
+    if (/[\u3040-\u30ff\u4e00-\u9fff々]/.test(raw)) return true;
+    if (/\s/.test(raw) || /^to\s+/i.test(raw)) return false;
+    var token = stripAcc(raw.toLowerCase());
+    if (!/^[a-z']+$/.test(token)) return false;
+    var reading = false, gloss = false, i, stems = {};
+    stems[token] = 1;
+    for (i = 0; i < DATA.length && !(reading && gloss); i++) {
+      var d = DATA[i];
+      if (!reading && (d._rom.indexOf(token) >= 0 || d._py.indexOf(token) >= 0 || d._hv.indexOf(token) >= 0)) reading = true;
+      if (!gloss && meaningScore(d, stems) >= 90) gloss = true;
+    }
+    if (gloss) return false;
+    return reading;
+  }
+  function headEntries(d) {
+    var gloss = d.m.filter(function (m) { return m && m !== '(kokuji)'; }).slice(0, 3).join('; ');
+    var kuns = (d.kun || []).filter(function (k) { return k && k.charAt(0) !== '-'; }).slice(0, 3);
+    if (!kuns.length) {
+      var y = d.on && d.on[0] ? toHira(d.on[0]) : '';
+      return [{ w: d.k, y: y, g: gloss, k: d.k, head: true, pri: 0 }];
+    }
+    return kuns.map(function (kun, i) {
+      var word = d.k, y = cleanReading(kun);
+      if (kun.indexOf('.') >= 0) {
+        var p = kun.split('.');
+        word = d.k + p[1];
+        y = p[0] + p[1];
+      }
+      return { w: word, y: y, g: gloss, k: d.k, head: true, pri: i };
+    });
+  }
+  function translations(q) {
+    var stems = queryStems(q);
+    if (!Object.keys(stems).length) return [];
+    var rows = [];
+    function consider(entry) {
+      var gs = glossScore(entry.g, stems);
+      if (gs < 70) return;
+      var first = entry.g.split(';')[0].toLowerCase().replace(/\([^)]*\)/g, ' ');
+      var words = (first.match(/[a-z']+/g) || []).filter(function (w) { return !FILL[w] && w.length > 1; });
+      var exact = words.length === 1 && hitsWord(words[0], stems);
+      var score = gs + (exact ? 50 : 0) + (entry.head ? 18 : 0) - Math.min(16, Array.from(entry.w).length * 2) - (entry.pri || 0) * 4;
+      rows.push({ score: score, e: entry });
+    }
+    DATA.forEach(function (d) {
+      headEntries(d).forEach(consider);
+      (d.ex || []).forEach(function (e) {
+        var k = Array.from(e[0]).filter(function (c) { return BY[c]; })[0] || d.k;
+        consider({ w: e[0], y: e[1], g: e[2], k: k, head: false, pri: 5 });
+      });
+    });
+    rows.sort(function (a, b) { return b.score - a.score; });
+    var out = [], seen = {};
+    rows.forEach(function (row) {
+      if (out.length >= 8 || seen[row.e.w]) return;
+      seen[row.e.w] = 1;
+      out.push(row.e);
+    });
+    return out;
+  }
+  function transHTML(e) {
+    var word = Array.from(e.w).map(function (ch) {
+      if (BY[ch]) return '<button type="button" class="tl-k" data-k="' + ch + '">' + ch + '</button>';
+      return '<span lang="ja">' + esc(ch) + '</span>';
+    }).join('');
+    var rom = e.y ? romaji(e.y) : '';
+    var gloss = String(e.g || '').split(';')[0];
+    return '<li class="tl"><div class="tl-w" lang="ja">' + word + '</div><div class="tl-y"><span lang="ja">' + esc(e.y || '') + '</span>' +
+      (rom ? ' <span class="muted">' + esc(rom) + '</span>' : '') + '</div><div class="tl-g">' + esc(gloss) + '</div></li>';
+  }
 
   /* ---------- ask (dictionary only, no network) ---------- */
   var FILL = {};
@@ -447,7 +529,8 @@
     var mr = [];
     DATA.forEach(function (d) { var sc = meaningScore(d, stems); if (sc >= 70) mr.push([sc, d]); });
     var mk = topKanji(mr, 8);
-    if (mk.length) return { intent: 'meaning', lead: 'Kanji meaning “' + concept + '”.', kanji: mk, words: exampleHits(stems, 4, false), hints: [] };
+    var tr = /[a-z]/i.test(concept) && !isJapaneseQuery(concept) ? translations(concept) : [];
+    if (mk.length || tr.length) return { intent: 'meaning', lead: tr.length ? 'Japanese for “' + concept + '”.' : 'Kanji meaning “' + concept + '”.', kanji: mk, words: tr.concat(exampleHits(stems, 4, false).filter(function (w) { return !tr.some(function (t) { return t.w === w.w; }); })).slice(0, 6), hints: [] };
     return noMatch(intent);
   }
 
@@ -462,10 +545,28 @@
       '<button class="star' + (isFav(d.k) ? ' on' : '') + '" data-star="' + d.k + '" title="Favorite" aria-label="Favorite ' + d.k + '">★</button></li>';
   }
   function renderResults() {
-    var q = $('#q').value, list = search(q);
-    $('#count').textContent = q.trim() ? list.length + (list.length === 150 ? '+' : '') + ' match' + (list.length === 1 ? '' : 'es') : 'Most frequent Jōyō kanji (2,136 in total). Type to search.';
+    var q = $('#q').value.trim(), box = $('#translate');
+    var ja = !q || isJapaneseQuery(q);
+    var trans = ja ? [] : translations(q);
+    if (box) {
+      if (ja) { box.classList.add('hidden'); box.innerHTML = ''; }
+      else if (!trans.length) {
+        box.classList.remove('hidden');
+        box.innerHTML = '<p class="muted small">No Japanese for “' + esc(q) + '” in this dictionary. Try a simpler word, or search by kanji, kana, or romaji.</p>';
+      } else {
+        box.classList.remove('hidden');
+        box.innerHTML = '<p class="tl-h">Japanese</p><ul class="tl-list">' + trans.map(transHTML).join('') + '</ul>';
+      }
+    }
+    var list = search($('#q').value);
+    var count = $('#count');
+    if (!q) count.textContent = 'Most frequent Jōyō kanji (2,136 in total). Type to search.';
+    else if (trans.length) count.textContent = trans.length + ' Japanese word' + (trans.length === 1 ? '' : 's') + (list.length ? ' · ' + list.length + ' kanji' : '');
+    else if (list.length) count.textContent = list.length + (list.length === 150 ? '+' : '') + ' match' + (list.length === 1 ? '' : 'es');
+    else count.textContent = 'No match for “' + q + '”.';
     $('#results').innerHTML = list.map(function (d) { return itemHTML(d); }).join('');
-    if (q.trim() && list.length && !(current && list.some(function (d) { return d.k === current; }))) open(list[0].k, { delayHistory: true });
+    var openK = trans.length ? trans[0].k : (list[0] && list[0].k);
+    if (q && openK && current !== openK) open(openK, { delayHistory: true });
   }
   function dayLabel(t) {
     var d = new Date(t), now = new Date(), y = new Date(); y.setDate(now.getDate() - 1);
@@ -776,7 +877,7 @@
     var html = '<div class="hero"><div class="big" lang="ja">' + k + '</div><div class="hero-main">' +
       '<div class="meanings">' + esc(meanings.join(', ')) + '</div><div class="facts">' + facts.join('') + '</div></div>' +
       '<div class="hero-actions"><button id="detailStar" class="star' + (isFav(k) ? ' on' : '') + '" data-star="' + k + '" title="Favorite" aria-label="Favorite">★</button><div id="groupsBox" class="groups-box"></div></div></div>';
-    html += '<div class="sec"><h3>Readings compared</h3><table class="cmp">' +
+    html += '<div class="sec readings"><h3>Readings compared</h3><table class="cmp">' +
       '<tr><th>On\'yomi 音読み<span>Chinese-derived, katakana</span></th><td>' + (d.on.length ? d.on.map(function (r) { return rd(r, true); }).join('') : '<span class="muted">none (native Japanese only)</span>') + '</td></tr>' +
       '<tr><th>Kun\'yomi 訓読み<span>native Japanese, hiragana</span></th><td>' + (d.kun.length ? d.kun.map(function (r) { return rd(r, false); }).join('') : '<span class="muted">none</span>') + '</td></tr>' +
       '<tr><th>Hanyu Pinyin<span>Mandarin</span></th><td>' + (d.py.length ? d.py.map(function (p) { return '<span class="rd"><span class="kana">' + esc(p) + '</span></span>'; }).join('') : '<span class="muted">' + (kokuji ? 'none (kokuji, no Chinese reading)' : 'not in source data') + '</span>') + '</td></tr>' +
@@ -784,12 +885,12 @@
       '</table>' +
       (d.vf ? '<p class="small muted">Pinyin/Hán Việt taken from the KANJIDIC2 entry of the variant form <span lang="ja">' + d.vf + '</span>.</p>' : '') +
       '<div class="hint">Tip: on\'yomi, pinyin and Hán Việt all descend from Middle Chinese, so they often sound alike (e.g. 学 gaku · xué · học; 国 koku · guó · quốc). Kun\'yomi is the native Japanese word and is unrelated.</div></div>';
-    html += '<div class="sec" id="exBox"><h3>Example sentences</h3><p class="muted small">Loading…</p></div>';
+    html += '<div class="sec examples" id="exBox"><h3>Example sentences</h3><p class="muted small">Loading…</p></div>';
     html += '<div class="sec" id="structBox"><h3>Components and structure</h3><p class="muted small">Loading…</p></div>';
-    html += '<div class="sec"><h3>Stroke order</h3><div class="strokes-wrap"><div><div id="bigsvg" class="svgbox"></div>' +
+    html += '<div class="sec strokes"><h3>Stroke order</h3><div class="strokes-wrap"><div><div id="bigsvg" class="svgbox"></div>' +
       '<div class="row" style="margin-top:8px"><button class="btn primary" id="animBtn">▶ Animate</button><span class="small muted">Numbers mark where each stroke starts</span></div><p id="strokeNote" class="small muted"></p></div>' +
       '<div><div id="frames" class="frames"></div><div id="strokeNames"></div></div></div></div>';
-    if (d.ex.length) html += '<div class="sec"><h3>Common words</h3>' + d.ex.map(function (e) { return exampleHTML(e, k); }).join('') + '</div>';
+    if (d.ex.length) html += '<div class="sec words"><h3>Common words</h3>' + d.ex.map(function (e) { return exampleHTML(e, k); }).join('') + '</div>';
     $('#detail').innerHTML = html;
     renderGroupsBox();
     loadStrokes(k).then(function (sd) {
@@ -1184,6 +1285,20 @@
         save(); renderHistory();
       }
     }
+    if (t.id === 'syncBar' || (t.closest && t.closest('#syncBar'))) {
+      var sheet = document.querySelector('.backup');
+      if (sheet) {
+        var opened = sheet.classList.toggle('open');
+        var barBtn = $('#syncBar');
+        if (barBtn) barBtn.setAttribute('aria-expanded', opened ? 'true' : 'false');
+      }
+      return;
+    }
+    if (document.querySelector('.backup.open') && !(t.closest && t.closest('.backup'))) {
+      document.querySelector('.backup').classList.remove('open');
+      var barBtn2 = $('#syncBar');
+      if (barBtn2) barBtn2.setAttribute('aria-expanded', 'false');
+    }
     if (t.id === 'gSignIn') signInGoogle();
     var hdr = t.closest && t.closest('#hdrSync');
     if (hdr) {
@@ -1224,7 +1339,7 @@
       fr.readAsText(t.files[0]);
     }
   });
-  var HW_V = '2cd8aa5';
+  var HW_V = 'RELEASE';
   var hwReady = null;
   function submitSearch() {
     window.kanjiGc('/search', 'Search submitted', true);
@@ -1286,15 +1401,24 @@
   function setGStatus(text) { var el = $('#gStatus'); if (el) el.textContent = text || ''; paintHdr(text || ''); }
   function showReconnect(on) { var el = $('#gReconnect'); if (el) el.classList.toggle('hidden', !on); }
   function optedIn() { try { return localStorage.getItem(GSYNC_KEY) === '1'; } catch (e) { return false; } }
+  function paintBar(name, cls) {
+    var bar = $('#syncBar'), lab = $('#syncBarLabel');
+    if (!bar || !lab) return;
+    bar.classList.remove('is-out', 'is-ok', 'is-busy', 'is-off', 'is-warn');
+    if (cls) bar.classList.add(cls);
+    lab.textContent = name === 'Sign in' ? 'Sign in to sync' : name;
+  }
   function paintHdr(text) {
     var btn = $('#hdrSync'), label = $('#hdrSyncLabel');
-    if (!btn || !label) return;
-    btn.classList.remove('is-out', 'is-ok', 'is-busy', 'is-off', 'is-warn');
+    if (btn && label) btn.classList.remove('is-out', 'is-ok', 'is-busy', 'is-off', 'is-warn');
     if (!optedIn()) {
-      btn.classList.add('is-out');
-      label.textContent = 'Sign in';
-      btn.setAttribute('aria-label', 'Sign in with Google to sync');
-      btn.title = 'Sign in with Google to sync';
+      if (btn && label) {
+        btn.classList.add('is-out');
+        label.textContent = 'Sign in';
+        btn.setAttribute('aria-label', 'Sign in with Google to sync');
+        btn.title = 'Sign in with Google to sync';
+      }
+      paintBar('Sign in', 'is-out');
       return;
     }
     var mode = 'signed', name = 'Signed in', cls = '', syncedAt = 0;
@@ -1304,11 +1428,14 @@
     else if (/Syncing/.test(text)) { mode = 'syncing'; name = 'Syncing…'; cls = 'is-busy'; }
     else if (/Synced/.test(text) || (!text && syncedAt)) { mode = 'synced'; name = 'Synced ✓'; cls = 'is-ok'; }
     else if (!text && typeof navigator !== 'undefined' && navigator.onLine === false) { mode = 'offline'; name = 'Offline'; cls = 'is-off'; }
-    if (cls) btn.classList.add(cls);
-    label.textContent = name;
-    var tip = mode === 'reconnect' ? 'Reconnect sync' : (mode === 'signed' ? 'Signed in. Open sync options' : name + '. Open sync options');
-    btn.setAttribute('aria-label', tip);
-    btn.title = tip;
+    if (btn && label) {
+      if (cls) btn.classList.add(cls);
+      label.textContent = name;
+      var tip = mode === 'reconnect' ? 'Reconnect sync' : (mode === 'signed' ? 'Signed in. Open sync options' : name + '. Open sync options');
+      btn.setAttribute('aria-label', tip);
+      btn.title = tip;
+    }
+    paintBar(name, cls);
   }
   function renderGSync() {
     var on = optedIn();
@@ -1575,7 +1702,7 @@
     thread.innerHTML = askLog.map(function (q) {
       var a = ask(q);
       var words = a.words.length ? '<div class="ask-words">' + a.words.map(function (w) {
-        return '<button type="button" class="ask-word" data-k="' + w.k + '"><span class="w" lang="ja">' + esc(w.w) + '</span><span class="rom">' + esc(romaji(w.y)) + '</span><span class="g">' + esc(w.g) + '</span></button>';
+        return '<button type="button" class="ask-word" data-k="' + w.k + '"><span class="w" lang="ja">' + esc(w.w) + '</span><span class="rom"><span lang="ja">' + esc(w.y || '') + '</span> ' + esc(romaji(w.y || '')) + '</span><span class="g">' + esc(String(w.g || '').split(';')[0]) + '</span></button>';
       }).join('') + '</div>' : '';
       var cards = a.kanji.map(function (d) {
         var ms = d.m.filter(function (m) { return m !== '(kokuji)'; }).slice(0, 3).join(', ');

@@ -164,6 +164,39 @@ rt{font-size:10px;line-height:1;color:var(--muted)}
 .pk b{font-family:var(--jp);font-size:22px;font-weight:500}
 .pk span{font-size:11px;color:var(--muted);max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .part-view .big{font-size:72px;width:88px}
+.tl-h{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:8px 0 0}
+.tl-list{list-style:none;margin:0;padding:0}
+.tl{padding:8px 0;border-bottom:1px solid var(--line)}
+.tl-w{font-family:var(--jp);font-size:30px;line-height:1.15}
+.tl-k{font:inherit;font-family:var(--jp);background:none;border:0;padding:0;color:var(--accent);cursor:pointer}
+.tl-y{font-size:15px}
+.tl-g{color:var(--muted);font-size:14px}
+.sync-bar{display:none}
+@media (max-width:820px){
+  .hdr-sync{display:none}
+  .sync-bar{display:flex;position:fixed;z-index:30;left:0;right:0;bottom:0;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:8px 14px calc(8px + env(safe-area-inset-bottom));background:var(--card);color:var(--text);border:0;border-top:1px solid var(--line);font:600 14px/1 system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer}
+  .sync-bar .sync-bar-more{font-weight:500;color:var(--accent);font-size:13px}
+  .sync-bar.is-ok{color:#059669}
+  .sync-bar.is-busy{color:var(--accent)}
+  .sync-bar.is-off{color:var(--muted)}
+  .sync-bar.is-warn{color:#ea580c}
+  .layout{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+  .backup{display:none;position:fixed;z-index:29;left:8px;right:8px;bottom:calc(52px + env(safe-area-inset-bottom));max-height:min(46vh,360px);overflow:auto;margin:0;box-shadow:0 10px 32px rgba(0,0,0,.18)}
+  .backup.open{display:block}
+  .backup>p.muted{display:none}
+  .frames,#strokeNames{display:none !important}
+  .detail{display:flex;flex-direction:column}
+  .hero{order:1}
+  .sec.examples{order:2}
+  .sec.words{order:3}
+  .sec.readings{order:4}
+  #structBox{order:5}
+  .sec.strokes{order:6}
+  .meanings{font-size:26px}
+  .sec.examples h3,.sec.words h3{font-size:17px}
+  .ex .w{font-size:26px}
+  .ex .g{font-size:16px}
+}
 #quizSource{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);max-width:100%}
 .quiz-q{font-size:18px;font-weight:600;margin:8px 0}
 .quiz-k{font-family:var(--jp);font-size:40px;line-height:1.1}
