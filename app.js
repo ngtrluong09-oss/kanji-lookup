@@ -1,45 +1,6 @@
 /* Kanji Learning — vanilla JS, no build step. Data: KANJIDIC2, JMdict (EDRDG, CC BY-SA 4.0), KanjiVG (CC BY-SA 3.0). */
 (function () {
   'use strict';
-  var ME_KEY = 'kanjiLookup.me';
-  window.goatcounter = window.goatcounter || {};
-  window.goatcounter.no_onload = true;
-  var gcQueue = [], gcLastPath = '';
-  function gcOwner() {
-    try { return localStorage.getItem(ME_KEY) === '1'; } catch (e) { return false; }
-  }
-  function gcSend(opts) {
-    if (window.goatcounter && typeof window.goatcounter.count === 'function') window.goatcounter.count(opts);
-    else gcQueue.push(opts);
-  }
-  function gcFlush() {
-    if (!window.goatcounter || typeof window.goatcounter.count !== 'function') return;
-    var q = gcQueue.splice(0);
-    for (var i = 0; i < q.length; i++) window.goatcounter.count(q[i]);
-  }
-  window.goatcounter.onload = function () { gcFlush(); };
-  function gcPath(path) { return (gcOwner() ? '/me' : '') + path; }
-  window.kanjiGc = function (path, title, isEvent) {
-    var opts = { path: gcPath(path), title: title };
-    if (isEvent) opts.event = true;
-    gcSend(opts);
-  };
-  function gcPage(path, title) {
-    var full = gcPath(path);
-    if (full === gcLastPath) return;
-    gcLastPath = full;
-    gcSend({ path: full, title: title });
-  }
-  (function () {
-    var bits = location.search.replace(/^\?/, '').split('&'), i, on = false;
-    for (i = 0; i < bits.length; i++) {
-      if (bits[i] === 'me=1') { try { localStorage.setItem(ME_KEY, '1'); } catch (e) {} }
-      else if (bits[i] === 'me=0') { try { localStorage.removeItem(ME_KEY); } catch (e2) {} }
-    }
-    on = gcOwner();
-    var note = document.getElementById('ownerNote');
-    if (note) note.classList.toggle('hidden', !on);
-  })();
   var STORE_KEY = 'kanjiLookup.v1';
   var ASK_KEY = 'kanjiLookup.ask.v1';
   var THEME_KEY = 'kanjiLookup.theme';
@@ -127,7 +88,6 @@
     if (voice) u.voice = voice;
     u.onend = u.onerror = function () { if (gen === speakGen) clearSpeak(); };
     speechSynthesis.speak(u);
-    window.kanjiGc('/tts', 'TTS played', true);
   }
 
   /* ---------- storage ---------- */
@@ -175,7 +135,7 @@
     var now = Date.now();
     var f = store.favorites[k] ? KanjiMerge.normFav(store.favorites[k]) : { t: 0, u: 0, deleted: true, groups: {} };
     if (!f.deleted) f.deleted = true;
-    else { f.deleted = false; f.t = now; window.kanjiGc('/fav', 'Favorite added', true); }
+    else { f.deleted = false; f.t = now; }
     f.u = now;
     store.favorites[k] = f;
     save(); refreshStars(); if (view === 'favorites') renderFavorites();
@@ -841,7 +801,6 @@
   }
   function showPart(g) {
     if (!g) return;
-    gcPage('/part/' + g, g);
     detailGen++;
     var gen = detailGen;
     current = null;
@@ -864,7 +823,6 @@
     else if (!opts.noHistory) addHistory(k);
     if (location.hash !== '#' + encodeURIComponent(k)) history.replaceState(null, '', '#' + encodeURIComponent(k));
     document.title = k + ' · Kanji Learning';
-    gcPage('/k/' + k, k);
     var kokuji = d.m.indexOf('(kokuji)') >= 0;
     var meanings = d.m.filter(function (m) { return m !== '(kokuji)'; });
     var facts = ['<span class="fact">' + d.s + ' strokes</span>',
@@ -1342,7 +1300,6 @@
   var HW_V = '189ae41';
   var hwReady = null;
   function submitSearch() {
-    window.kanjiGc('/search', 'Search submitted', true);
     renderResults();
     var f = document.querySelector('#results .item');
     if ($('#q').value.trim() && f) open(f.getAttribute('data-k'), { scroll: true });
@@ -1373,7 +1330,7 @@
   function toggleHandwriting() {
     var pad = $('#hwPad');
     if (!pad) return;
-    if (pad.classList.contains('hidden')) { window.kanjiGc('/hw-open', 'Handwriting pad opened', true); openHandwriting(); }
+    if (pad.classList.contains('hidden')) openHandwriting();
     else {
       pad.classList.add('hidden');
       var btn = $('#hwToggle');
@@ -1751,7 +1708,6 @@
   function submitAsk(text) {
     text = String(text || '').replace(/\s+/g, ' ').trim();
     if (!text) return;
-    window.kanjiGc('/ask', 'An Ask question sent', true);
     askLog.push(text.slice(0, 200));
     if (askLog.length > 40) askLog = askLog.slice(-40);
     saveAsk();
