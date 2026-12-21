@@ -23,7 +23,7 @@ Your **history** (one row per kanji, with the last time you opened it and how ma
 
 Plain HTML, CSS and vanilla JavaScript. No build step, no frameworks. Light and dark themes, works on phones. Installed from Chrome (menu, Install app) it opens in its own window; a service worker keeps the app shell available offline and still checks the network first so updates show up on the next load.
 
-Visits are counted with [GoatCounter](https://www.goatcounter.com/) (`kanji-lookup.goatcounter.com`) without cookies or personal data. Page views are the kanji (`/k/水`) or component (`/part/言`). Search text and Ask questions are never sent. Open the site once with `?me=1` to mark this browser as the owner (`localStorage` key `kanjiLookup.me`); those visits are prefixed `/me/` so they stay separate in the dashboard. `?me=0` turns that off.
+Page views are counted with [Cloudflare Web Analytics](https://www.cloudflare.com/web-analytics/), privacy-friendly cookieless page-view analytics. It does not use cookies or personal data. Search text and Ask questions are never sent.
 
 ## Run locally
 
